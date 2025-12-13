@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="InsightProxy.Api/InsightProxy.Api.csproj" />
+  <Project Path="InsightProxy.Application/InsightProxy.Application.csproj" />
+  <Project Path="InsightProxy.Domain/InsightProxy.Domain.csproj" />
+  <Project Path="InsightProxy.Infrastructure.Tests/InsightProxy.Infrastructure.Tests.csproj" />
+  <Project Path="InsightProxy.Infrastructure/InsightProxy.Infrastructure.csproj" />
+</Solution>
