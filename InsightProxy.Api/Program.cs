@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using InsightProxy.Application.Parsing;
 using InsightProxy.Domain.Parsing;
 using InsightProxy.Infrastructure;
@@ -31,9 +32,16 @@ app.MapGet("/api/profiles/{ProfileGuid}/appId", (string profileGuid, HttpContext
     context.Response.ContentType = "text/plain; charset=utf-8";
     context.Response.WriteAsync(staticAppId);
 });
+
+var debugOptions = new JsonSerializerOptions()
+{
+    IndentSize = 4,
+    WriteIndented = true
+};
 app.MapPost("/v2/track", async (context) =>
 {
     var parser = context.RequestServices.GetRequiredService<ILogStreamParser>();
+    var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
     if (context.Request.ContentType == "application/x-json-stream")
     {
         var accepted = 0;
@@ -45,12 +53,15 @@ app.MapPost("/v2/track", async (context) =>
             {
                 accepted++;
             }
+            else if (logger.IsEnabled(LogLevel.Error))
+            {
+                logger.LogError("Could not ingest trace: {Trace}", trace);
+            }
         }
         
         traces.AddRange(results.Where(x => x.Trace != null).Select(x => x.Trace!));
         
-        context.Response.StatusCode = 200;
-        await context.Response.WriteAsJsonAsync(new
+        var response = new
         {
             ItemsReceived = results.Count,
             ItemsAccepted = accepted,
@@ -59,7 +70,23 @@ app.MapPost("/v2/track", async (context) =>
                 .Where(x => x.Exception != null)
                 .Select(x => x.Exception!.Message)
                 .ToList()
-        });
+        };
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("Ingested logs: Received={ItemsReceived}, Accepted={ItemsAccepted}, Errors={Errors}",
+                response.ItemsReceived, response.ItemsAccepted, response.Errors);
+        }
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug("Traces: {Traces}", JsonSerializer.Serialize(results.Select(r => new
+            {
+                r.Trace,
+                ExceptionMessage = r.Exception?.Message
+            }), debugOptions));
+        }
+        
+        context.Response.StatusCode = 200;
+        await context.Response.WriteAsJsonAsync(response);
     }
     else
     {
