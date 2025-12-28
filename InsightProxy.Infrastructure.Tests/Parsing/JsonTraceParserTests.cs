@@ -172,4 +172,80 @@ public class JsonTraceParserTests
             Assert.That(metricData.Properties["dependency/performanceBucket"], Is.EqualTo("<250ms"));
         });
     }
+
+    [Test]
+    public void DeserializeTrace_ValidRemoteDependencyJson_ReturnsPopulatedDependency()
+    {
+        var data = """
+                   {
+                     "name": "AppDependencies",
+                     "time": "2025-12-28T16:19:06.6061791Z",
+                     "iKey": "c05a6455-9dc3-44a6-b857-f09e758b4fc9",
+                     "tags": {
+                       "ai.application.ver": "1.0.0.0",
+                       "ai.cloud.roleInstance": "ARCH-BONK",
+                       "ai.operation.id": "6801f1ca8dc01669a931576fc3664d8c",
+                       "ai.internal.sdkVersion": "azurefunctions-netiso: 2.50.0+a50707eb2c462098f6885a0c45d82956e0",
+                       "ai.internal.nodeName": "localhost:7244"
+                     },
+                     "data": {
+                       "baseType": "RemoteDependencyData",
+                       "baseData": {
+                         "ver": 2,
+                         "name": "POST /AzureFunctionsRpcMessages.FunctionRpc/EventStream",
+                         "id": "605cf770976277c6",
+                         "data": "http://127.0.0.1:36347/AzureFunctionsRpcMessages.FunctionRpc/EventStream",
+                         "duration": "00:00:00.1606726",
+                         "resultCode": "200",
+                         "success": true,
+                         "type": "Http",
+                         "target": "127.0.0.1:36347",
+                         "properties": {
+                           "_MS.ProcessedByMetricExtractors": "(Name:'Dependencies', Ver:'1.1')",
+                           "DeveloperMode": "true"
+                         }
+                       }
+                     }
+                   }
+                   """u8;
+
+        var reader = new Utf8JsonReader(data);
+        var trace = _parser.DeserializeTrace(ref reader);
+
+        Assert.That(trace, Is.Not.Null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(trace.Info.Name, Is.EqualTo("AppDependencies"));
+            Assert.That(trace.Info.InstrumentationKey, Is.EqualTo("c05a6455-9dc3-44a6-b857-f09e758b4fc9"));
+            Assert.That(trace.Info.Time, Is.EqualTo(DateTime.Parse("2025-12-28T16:19:06.6061791Z")));
+
+            Assert.That(trace.Info.Tags, Has.Count.GreaterThanOrEqualTo(5));
+            Assert.That(trace.Info.Tags["ai.cloud.roleInstance"], Is.EqualTo("ARCH-BONK"));
+            Assert.That(trace.Info.Tags["ai.operation.id"], Is.EqualTo("6801f1ca8dc01669a931576fc3664d8c"));
+
+            Assert.That(trace.Info.DataType, Is.EqualTo(EDataType.RemoteDependencyData));
+            Assert.That(trace.Data, Is.TypeOf<RemoteDependencyData>());
+
+            var depData = (RemoteDependencyData)trace.Data;
+
+            Assert.That(depData.Version, Is.EqualTo(2));
+
+            Assert.That(depData.Id, Is.EqualTo("605cf770976277c6"));
+            Assert.That(depData.Name, Is.EqualTo("POST /AzureFunctionsRpcMessages.FunctionRpc/EventStream"));
+            Assert.That(depData.ResultCode, Is.EqualTo("200"));
+            Assert.That(depData.Success, Is.True);
+            Assert.That(depData.Type, Is.EqualTo("Http"));
+            Assert.That(depData.Target, Is.EqualTo("127.0.0.1:36347"));
+            Assert.That(depData.Data,
+                Is.EqualTo("http://127.0.0.1:36347/AzureFunctionsRpcMessages.FunctionRpc/EventStream"));
+
+            Assert.That(depData.Duration, Is.EqualTo("00:00:00.1606726"));
+
+            Assert.That(depData.Properties, Is.Not.Null);
+            Assert.That(depData.Properties, Has.Count.EqualTo(2));
+            Assert.That(depData.Properties["DeveloperMode"], Is.EqualTo("true"));
+            Assert.That(depData.Properties.ContainsKey("_MS.ProcessedByMetricExtractors"), Is.True);
+        });
+    }
 }
