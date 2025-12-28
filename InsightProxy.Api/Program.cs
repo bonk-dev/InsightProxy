@@ -9,8 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure();
+builder.Services.AddRequestDecompression();
 
 var app = builder.Build();
+
+app.UseRequestDecompression();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
