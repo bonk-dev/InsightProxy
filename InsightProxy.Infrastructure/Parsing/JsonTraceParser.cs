@@ -89,6 +89,7 @@ public class JsonTraceParser : IJsonTraceParser
         return type switch
         {
             EDataType.MessageData => JsonSerializer.Deserialize<MessageData>(ref reader),
+            EDataType.MetricData => JsonSerializer.Deserialize<MetricData>(ref reader),
             _ => throw new Exception($"Unknown data type {type}")
         };
     }
