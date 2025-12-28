@@ -78,4 +78,98 @@ public class JsonTraceParserTests
             Assert.That(messageData.Properties["CategoryName"], Is.EqualTo("DPago.AppInsightDemo.TestFunction"));
         });
     }
+
+    [Test]
+    public void DeserializeTrace_ValidAppMetricsJson_ReturnsPopulatedMetrics()
+    {
+        var data = """
+                   {
+                     "name": "AppMetrics",
+                     "time": "2025-12-28T15:43:35.0000000Z",
+                     "iKey": "c05a6455-9dc3-44a6-b857-f09e758b4fc9",
+                     "tags": {
+                       "ai.application.ver": "1.0.0.0",
+                       "ai.cloud.roleInstance": "ARCH-BONK",
+                       "ai.internal.sdkVersion": "azurefunctions-netiso: 2.50.0+a50707eb2c462098f6885a0c45d82956e0",
+                       "ai.internal.nodeName": "localhost:7244"
+                     },
+                     "data": {
+                       "baseType": "MetricData",
+                       "baseData": {
+                         "ver": 2,
+                         "metrics": [
+                           {
+                             "name": "Dependency duration",
+                             "kind": "Aggregation",
+                             "value": 103.834,
+                             "count": 1,
+                             "min": 103.834,
+                             "max": 103.834,
+                             "stdDev": 0
+                           }
+                         ],
+                         "properties": {
+                           "dependency/target": "Unknown",
+                           "DeveloperMode": "true",
+                           "Dependency.Success": "True",
+                           "operation/synthetic": "False",
+                           "dependency/resultCode": "Unknown",
+                           "cloud/roleInstance": "ARCH-BONK",
+                           "_MS.AggregationIntervalMs": "26000",
+                           "_MS.IsAutocollected": "True",
+                           "cloud/roleName": "Unknown",
+                           "_MS.MetricId": "dependencies/duration",
+                           "dependency/performanceBucket": "<250ms",
+                           "Dependency.Type": "InProc"
+                         }
+                       }
+                     }
+                   }
+                   """u8;
+
+        var reader = new Utf8JsonReader(data);
+        var trace = _parser.DeserializeTrace(ref reader);
+
+        Assert.That(trace, Is.Not.Null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(trace.Info.Name, Is.EqualTo("AppMetrics"));
+            Assert.That(trace.Info.InstrumentationKey, Is.EqualTo("c05a6455-9dc3-44a6-b857-f09e758b4fc9"));
+            Assert.That(trace.Info.Time, Is.EqualTo(DateTime.Parse("2025-12-28T15:43:35.0000000Z")));
+
+            Assert.That(trace.Info.Tags, Has.Count.GreaterThanOrEqualTo(4));
+            Assert.That(trace.Info.Tags["ai.cloud.roleInstance"], Is.EqualTo("ARCH-BONK"));
+            Assert.That(trace.Info.Tags["ai.application.ver"], Is.EqualTo("1.0.0.0"));
+
+            Assert.That(trace.Info.DataType, Is.EqualTo(EDataType.MetricData));
+            Assert.That(trace.Data, Is.TypeOf<MetricData>());
+
+            var metricData = (MetricData)trace.Data;
+            
+            Assert.That(metricData.Version, Is.EqualTo(2)); 
+            
+            Assert.That(metricData.Metrics, Is.Not.Null);
+            Assert.That(metricData.Metrics, Has.Length.EqualTo(1));
+
+            var metric = metricData.Metrics[0];
+            Assert.That(metric.Name, Is.EqualTo("Dependency duration"));
+            Assert.That(metric.Kind, Is.EqualTo("Aggregation"));
+            Assert.That(metric.Value, Is.EqualTo(103.834m));
+            Assert.That(metric.Count, Is.EqualTo(1));
+            Assert.That(metric.Min, Is.EqualTo(103.834d));
+            Assert.That(metric.Max, Is.EqualTo(103.834d));
+            Assert.That(metric.StandardDeviation, Is.EqualTo(0d));
+
+            Assert.That(metricData.Properties, Is.Not.Null);
+            Assert.That(metricData.Properties, Has.Count.EqualTo(12));
+
+            Assert.That(metricData.Properties["Dependency.Type"], Is.EqualTo("InProc"));
+
+            Assert.That(metricData.Properties["Dependency.Success"], Is.EqualTo("True"));
+
+            Assert.That(metricData.Properties["_MS.MetricId"], Is.EqualTo("dependencies/duration"));
+            Assert.That(metricData.Properties["dependency/performanceBucket"], Is.EqualTo("<250ms"));
+        });
+    }
 }
