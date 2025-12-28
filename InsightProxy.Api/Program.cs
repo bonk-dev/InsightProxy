@@ -21,8 +21,16 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+var staticAppId = Guid.NewGuid().ToString();
+
 List<FullRawTrace> traces = [];
-app.MapGet("/proxy/getAllRawTraces", () => traces);
+app.MapGet("/proxy/traces", () => traces);
+app.MapGet("/api/profiles/{ProfileGuid}/appId", (string profileGuid, HttpContext context) =>
+{
+    context.Response.StatusCode = 200;
+    context.Response.ContentType = "text/plain; charset=utf-8";
+    context.Response.WriteAsync(staticAppId);
+});
 app.MapPost("/v2/track", async (context) =>
 {
     var parser = context.RequestServices.GetRequiredService<ILogStreamParser>();
