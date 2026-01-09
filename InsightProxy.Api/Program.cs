@@ -14,7 +14,9 @@ builder.Services.AddRequestDecompression();
 
 var app = builder.Build();
 
-app.UseRequestDecompression();
+app
+    .UseRequestDecompression()
+    .UseFileServer(new FileServerOptions { DefaultFilesOptions = { DefaultFileNames = ["index.html"] } });
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
